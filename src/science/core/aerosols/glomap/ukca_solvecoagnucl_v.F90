@@ -285,7 +285,8 @@ IF (SUM(ierr(:)) > 0) THEN
        COUNT(ierr(:) > 0), ' nv=', nv
   CALL umPrint(umMessage,src='ukca_solvecoagnucl_v',stdErrorToo=.TRUE.)
 
-  CALL ereport('UKCA_SOLVECOAGNUCL_V',COUNT(ierr(:) > 0),'IERR>0')
+  i = COUNT(ierr(:) > 0)
+  CALL ereport('UKCA_SOLVECOAGNUCL_V',i,'IERR>0')
 END IF
 
 IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
