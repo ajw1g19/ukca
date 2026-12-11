@@ -176,6 +176,7 @@ USE yomhook,          ONLY: lhook, dr_hook
 USE parkind1,         ONLY: jprb, jpim
 USE ukca_solvecoagnucl_v_mod, ONLY: ukca_solvecoagnucl_v
 USE ukca_types_mod,   ONLY: logical32
+USE umPrintMgr,       ONLY: umPrint, umMessage   ! DEBUG
 
 IMPLICIT NONE
 
@@ -240,6 +241,8 @@ REAL    :: kij(nbox)
 REAL    :: xxx(nbox)
 REAL    :: delh2so4_nucl(nbox)
 REAL, PARAMETER :: xxx_eps=1.0e-3
+INTEGER :: jl_dbg, m_dbg, icp_dbg            ! DEBUG
+REAL    :: d_dbg, eps_dbg, epsd_dbg          ! DEBUG
 
 INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
 INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
@@ -396,6 +399,49 @@ DO imode = mode_nuc_sol, mode_cor_sol
               ((imode == mode_nuc_sol) .AND. (delh2so4_nucl(:) > conc_eps))
 
     ndold_v(:)=ndold(:,imode)
+
+    ! ---- DEBUG: diagnose boxes that will fail in UKCA_SOLVECOAGNUCL_V ----
+    ! (identical tests to the solver: A/=0, D=0 and B/=0)
+    eps_dbg  = 1.0e-20
+    epsd_dbg = eps_dbg*eps_dbg
+    DO jl_dbg = 1, nbox
+      d_dbg = 4.0*a(jl_dbg)*c(jl_dbg) - b(jl_dbg)*b(jl_dbg)
+      IF ( mask1a(jl_dbg) .AND.                                                 &
+           ((a(jl_dbg) > eps_dbg) .OR. (a(jl_dbg) < -eps_dbg)) .AND.           &
+           ((d_dbg <= epsd_dbg) .AND. (d_dbg >= -epsd_dbg)) .AND.              &
+           (.NOT. ((b(jl_dbg) <= eps_dbg) .AND. (b(jl_dbg) >= -eps_dbg))) ) THEN
+        WRITE(umMessage,'(A,I0,A,I0,A,I0,A,ES12.4)') 'COAGDBG imode=', imode,  &
+             ' jl=', jl_dbg, ' nbox=', nbox, ' dtz=', dtz
+        CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+        WRITE(umMessage,'(A,4ES24.16)') 'COAGDBG A,B,C,D =',                    &
+             a(jl_dbg), b(jl_dbg), c(jl_dbg), d_dbg
+        CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+        WRITE(umMessage,'(A,3ES24.16)') 'COAGDBG 4AC, B^2, |B|-eps_ab =',       &
+             4.0*a(jl_dbg)*c(jl_dbg), b(jl_dbg)*b(jl_dbg),                     &
+             ABS(b(jl_dbg))-eps_dbg
+        CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+        WRITE(umMessage,'(A,3ES24.16)') 'COAGDBG rates A*N^2, B*N, C =',        &
+             a(jl_dbg)*ndold(jl_dbg,imode)**2, b(jl_dbg)*ndold(jl_dbg,imode),  &
+             c(jl_dbg)
+        CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+        WRITE(umMessage,'(A,ES13.5,A,L1,A,L1)') 'COAGDBG H2SO4_nucl=',         &
+             delh2so4_nucl(jl_dbg), '  A>0 (Kii<0)=', (a(jl_dbg) > 0.0),       &
+             '  C<0=', (c(jl_dbg) < 0.0)
+        CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+        DO m_dbg = 1, nmodes
+          WRITE(umMessage,'(A,I1,A,3ES13.5,A,2ES13.5)') 'COAGDBG mode', m_dbg, &
+               ' ND,MDT,Kii=', ndold(jl_dbg,m_dbg), mdt(jl_dbg,m_dbg),         &
+               kii_arr(jl_dbg,m_dbg), ' Kij(imode,m),Kij(m,imode)=',           &
+               kij_arr(jl_dbg,imode,m_dbg), kij_arr(jl_dbg,m_dbg,imode)
+          CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+          WRITE(umMessage,'(A,I1,A,9ES13.5)') 'COAGDBG mode', m_dbg,           &
+               ' MD(cpts)=', (mdold(jl_dbg,icp_dbg,m_dbg), icp_dbg=1,ncp)
+          CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+        END DO
+      END IF
+    END DO
+    ! ---- END DEBUG ----
+
     CALL ukca_solvecoagnucl_v(nbox,mask1a,a,b,c,ndold_v,dtz,deln)
 
     WHERE (ABS(deln(:)) > dn_eps)
@@ -498,6 +544,49 @@ DO imode=mode_ait_insol,topmode
     END DO ! end loop of JMODE over larger soluble modes
 
     ndold_v(:)=ndold(:,imode)
+
+    ! ---- DEBUG: diagnose boxes that will fail in UKCA_SOLVECOAGNUCL_V ----
+    ! (identical tests to the solver: A/=0, D=0 and B/=0)
+    eps_dbg  = 1.0e-20
+    epsd_dbg = eps_dbg*eps_dbg
+    DO jl_dbg = 1, nbox
+      d_dbg = 4.0*a(jl_dbg)*c(jl_dbg) - b(jl_dbg)*b(jl_dbg)
+      IF ( mask1(jl_dbg) .AND.                                                 &
+           ((a(jl_dbg) > eps_dbg) .OR. (a(jl_dbg) < -eps_dbg)) .AND.           &
+           ((d_dbg <= epsd_dbg) .AND. (d_dbg >= -epsd_dbg)) .AND.              &
+           (.NOT. ((b(jl_dbg) <= eps_dbg) .AND. (b(jl_dbg) >= -eps_dbg))) ) THEN
+        WRITE(umMessage,'(A,I0,A,I0,A,I0,A,ES12.4)') 'COAGDBG imode=', imode,  &
+             ' jl=', jl_dbg, ' nbox=', nbox, ' dtz=', dtz
+        CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+        WRITE(umMessage,'(A,4ES24.16)') 'COAGDBG A,B,C,D =',                    &
+             a(jl_dbg), b(jl_dbg), c(jl_dbg), d_dbg
+        CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+        WRITE(umMessage,'(A,3ES24.16)') 'COAGDBG 4AC, B^2, |B|-eps_ab =',       &
+             4.0*a(jl_dbg)*c(jl_dbg), b(jl_dbg)*b(jl_dbg),                     &
+             ABS(b(jl_dbg))-eps_dbg
+        CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+        WRITE(umMessage,'(A,3ES24.16)') 'COAGDBG rates A*N^2, B*N, C =',        &
+             a(jl_dbg)*ndold(jl_dbg,imode)**2, b(jl_dbg)*ndold(jl_dbg,imode),  &
+             c(jl_dbg)
+        CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+        WRITE(umMessage,'(A,ES13.5,A,L1,A,L1)') 'COAGDBG H2SO4_nucl=',         &
+             delh2so4_nucl(jl_dbg), '  A>0 (Kii<0)=', (a(jl_dbg) > 0.0),       &
+             '  C<0=', (c(jl_dbg) < 0.0)
+        CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+        DO m_dbg = 1, nmodes
+          WRITE(umMessage,'(A,I1,A,3ES13.5,A,2ES13.5)') 'COAGDBG mode', m_dbg, &
+               ' ND,MDT,Kii=', ndold(jl_dbg,m_dbg), mdt(jl_dbg,m_dbg),         &
+               kii_arr(jl_dbg,m_dbg), ' Kij(imode,m),Kij(m,imode)=',           &
+               kij_arr(jl_dbg,imode,m_dbg), kij_arr(jl_dbg,m_dbg,imode)
+          CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+          WRITE(umMessage,'(A,I1,A,9ES13.5)') 'COAGDBG mode', m_dbg,           &
+               ' MD(cpts)=', (mdold(jl_dbg,icp_dbg,m_dbg), icp_dbg=1,ncp)
+          CALL umPrint(umMessage, src='ukca_coagwithnucl', stdErrorToo=.TRUE.)
+        END DO
+      END IF
+    END DO
+    ! ---- END DEBUG ----
+
     CALL ukca_solvecoagnucl_v(nbox,mask1,a,b,c,ndold_v,dtz,deln)
 
     WHERE (mask1(:) .AND. ABS(deln(:)) > dn_eps)

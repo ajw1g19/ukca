@@ -276,19 +276,16 @@ WHERE (mask(:)) deln(:)=ndnew(:)-nd(:)
 IF (SUM(ierr(:)) > 0) THEN
   DO i=1,nv
     IF (ierr(i) == 0) CYCLE
-    d(i)=4.0*a(i)*c(i)-b(i)*b(i)
-    WRITE(umMessage,'(A)') 'D=0, A not = 0, B not = 0, C not = 0'
-    CALL umPrint(umMessage,src='ukca_solvecoagnucl_v')
-    WRITE(umMessage,'(A,F0.5,A,F0.5,A,F0.5,A,F0.5)')                           &
-                                'so B^2=4AC>0',a(i),' ',b(i),' ',c(i),' ',d(i)
-    CALL umPrint(umMessage,src='ukca_solvecoagnucl_v')
-    ! Note that if C=0 & D=0 then B=0
+    WRITE(umMessage,'(A,I0,A,4ES24.16)') 'COAGDBG SOLVER i=', i,               &
+         ' A,B,C,D=', a(i), b(i), c(i), d(i)
+    CALL umPrint(umMessage,src='ukca_solvecoagnucl_v',stdErrorToo=.TRUE.)
   END DO
   cmessage=' IERR > ZERO, D = 0'
-  WRITE(umMessage,'(A)') cmessage
-  CALL umPrint(umMessage,src='ukca_solvecoagnucl_v')
+  WRITE(umMessage,'(A,A,I0,A,I0)') TRIM(cmessage), ' nfail=',                  &
+       COUNT(ierr(:) > 0), ' nv=', nv
+  CALL umPrint(umMessage,src='ukca_solvecoagnucl_v',stdErrorToo=.TRUE.)
 
-  CALL ereport('UKCA_SOLVECOAGNUCL_V',i,'IERR>0')
+  CALL ereport('UKCA_SOLVECOAGNUCL_V',COUNT(ierr(:) > 0),'IERR>0')
 END IF
 
 IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
